@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
@@ -42,10 +46,12 @@ import kotlin.math.roundToInt
 // Both graphs run midnight to midnight on the same horizontal scale, so a tide and a wind period line up.
 // Shaded grey = night, green = the app's best time to fish, red line = now (today only).
 
-private val TideChartHeight = 170.dp
-private val TidePadTop = 30.dp       // room above the highest point for its label
-private val TidePadBottom = 40.dp    // room below the lowest point for its label (extra for large phone fonts)
-private val TideLabelWidth = 80.dp
+private val TideChartHeight = 190.dp
+private val TidePadTop = 40.dp       // room above the highest point for its label
+private val TidePadBottom = 44.dp    // room below the lowest point for its label
+private val TideLabelWidth = 96.dp   // the label box; the text is centred in it and may run wider on large fonts
+private val TideLabelHeight = 26.dp
+private val TideLabelGap = 8.dp      // space between a high or low and its label
 private val WindChartHeight = 130.dp
 private val WindLabelHeight = 18.dp  // strip along the top for each bar's direction and speed
 
@@ -199,17 +205,26 @@ private fun TideChart(tide: TideDay, sunrise: LocalTime?, sunset: LocalTime?, be
             val fx = Charts.frac(e.time.toLocalTime())
             val y = yDp(e.heightM)
             val left = (w * fx - TideLabelWidth / 2).coerceIn(0.dp, (w - TideLabelWidth).coerceAtLeast(0.dp))
-            Text(
-                "${Format.clock(e.time.toLocalTime())} ${Format.metres(e.heightM)}",
-                fontSize = 10.sp,
-                color = labelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
+            // A high's label sits just above its dot, a low's just below, whatever the phone's font size.
+            Box(
                 modifier = Modifier
-                    .offset(x = left, y = if (e.high) y - 22.dp else y + 6.dp)
-                    .width(TideLabelWidth)
-            )
+                    .offset(x = left, y = if (e.high) y - TideLabelGap - TideLabelHeight else y + TideLabelGap)
+                    .size(TideLabelWidth, TideLabelHeight),
+                contentAlignment = if (e.high) Alignment.BottomCenter else Alignment.TopCenter
+            ) {
+                Text(
+                    "${Format.clock(e.time.toLocalTime())} ${Format.metres(e.heightM)}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    // Not cut off when the text is wider than the box: it spreads out evenly on both sides.
+                    modifier = Modifier.wrapContentSize(unbounded = true)
+                )
+            }
         }
     }
 }
