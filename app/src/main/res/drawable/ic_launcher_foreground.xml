@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fish on a blue background. 108dp canvas; everything sits inside the central 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,54 C36,40 52,36 64,42 C70,45 74,50 76,54 C74,58 70,63 64,66 C52,72 36,68 28,54 Z" />
+    <!-- Tail -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,54 L86,42 L86,66 Z" />
+    <!-- Eye -->
+    <path
+        android:fillColor="#0B5C8E"
+        android:pathData="M40,50 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <!-- Waves -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M26,78 C32,72 38,72 44,78 C50,84 56,84 62,78 C68,72 74,72 80,78 L80,82 C74,76 68,76 62,82 C56,88 50,88 44,82 C38,76 32,76 26,82 Z" />
+</vector>
