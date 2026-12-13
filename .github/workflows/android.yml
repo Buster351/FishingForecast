@@ -18,7 +18,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu machines already have the Android SDK (ANDROID_HOME), so no SDK setup step is needed.
+      # This only makes sure its licences are accepted so Gradle can fetch anything it's missing.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
 
