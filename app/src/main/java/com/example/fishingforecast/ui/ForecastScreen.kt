@@ -355,6 +355,7 @@ private fun DayCard(sd: ScoredDay, today: LocalDate, mode: FishingMode, spot: Sp
                 s.reasons.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
 
                 WindSection(Charts.windBars(day, mode, spot.wind), mode, sunrise, sunset, s.bestWindow, now, day.windSource)
+                SwellSection(Charts.swellDots(day), spot.swellRoughM, spot.swellDangerM, sunrise, sunset, s.bestWindow, now)
             }
 
             Icon(
@@ -395,6 +396,19 @@ private fun Footer(forecast: Forecast, tides: TideTable, spot: Spot) {
                 "No tide data for ${missing.joinToString(", ") { Format.dateLabel(it.date) }}: the bundled tide table needs updating (see README).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
+            )
+        }
+        if (forecast.days.none { it.swell.isNotEmpty() }) {
+            Text(
+                "No wave forecast this time, so swell is not in the scores. Check the marine forecast before you go out.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        } else {
+            Text(
+                "Waves: Open-Meteo marine forecast (open-meteo.com, CC BY 4.0), a model for a point offshore.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text("Updated $updated", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -97,6 +97,30 @@ object BomParser {
     private fun localTime(text: String?): LocalTime? = localDateTime(text)?.toLocalTime()
 }
 
+// ---- Open-Meteo marine (wave model; NOT BOM data) ---------------------------------------------------
+
+/**
+ * Parses https://marine-api.open-meteo.com/v1/marine with hourly wave_height (m), wave_period (s) and
+ * wave_direction (degrees, from). Hours with no height (null, e.g. the model has nothing for that point) are skipped.
+ * Times are local, because the request asks for the Australia/Melbourne timezone.
+ */
+object MarineParser {
+    fun parse(json: String): List<SwellPoint> {
+        val hourly = JsonParser.parseString(json).asJsonObject.obj("hourly") ?: return emptyList()
+        val times = hourly.arr("time") ?: return emptyList()
+        val height = hourly.arr("wave_height") ?: return emptyList()
+        val period = hourly.arr("wave_period")
+        val dir = hourly.arr("wave_direction")
+        val out = mutableListOf<SwellPoint>()
+        for (i in 0 until times.size()) {
+            val t = times.strAt(i)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: continue
+            val h = height.dblAt(i)?.takeIf { it >= 0.0 } ?: continue
+            out += SwellPoint(t, h, period?.dblAt(i), dir?.dblAt(i))
+        }
+        return out.sortedBy { it.time }
+    }
+}
+
 // ---- Open-Meteo (fallback; NOT BOM data) ------------------------------------------------------------
 
 /** Result of an Open-Meteo request: day summaries plus hourly wind grouped into 3-hour blocks. */

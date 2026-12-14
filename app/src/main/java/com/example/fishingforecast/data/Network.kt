@@ -36,7 +36,8 @@ class PrefsForecastCache(context: Context, spotId: String = "port_albert") : For
             bomDaily = prefs.getString("bomDaily", null),
             bomHourly = prefs.getString("bomHourly", null),
             openMeteo = prefs.getString("openMeteo", null),
-            fetchedAtMillis = fetched
+            fetchedAtMillis = fetched,
+            marine = prefs.getString("marine", null)
         )
     }
 
@@ -45,6 +46,7 @@ class PrefsForecastCache(context: Context, spotId: String = "port_albert") : For
             .putString("bomDaily", raw.bomDaily)
             .putString("bomHourly", raw.bomHourly)
             .putString("openMeteo", raw.openMeteo)
+            .putString("marine", raw.marine)
             .putLong("fetchedAt", raw.fetchedAtMillis)
             .apply()
     }

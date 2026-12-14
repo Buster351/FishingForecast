@@ -52,6 +52,9 @@ object FishingScore {
     private val LAND_WIND = listOf(0.0 to 100.0, 12.0 to 100.0, 20.0 to 70.0, 30.0 to 25.0, 40.0 to 0.0)
     private val TEMP = listOf(6.0 to 10.0, 11.0 to 60.0, 15.0 to 100.0, 26.0 to 100.0, 32.0 to 70.0, 38.0 to 20.0, 42.0 to 0.0)
 
+    /** Points taken off a boat day as the swell approaches the spot's rough limit. */
+    private const val SWELL_PENALTY_MAX = 10.0
+
     private const val DEFAULT_SUNRISE_HOUR = 6
     private const val DEFAULT_SUNSET_HOUR = 19
 
@@ -99,6 +102,7 @@ object FishingScore {
         var peak: Double? = null
         var dirText: String? = null
         var cap = 100
+        var swellPenalty = 0.0
         if (points.isNotEmpty()) {
             val a = points.map { it.speedKn }.average()
             // Gusts are higher than the average wind, so count 80% of them as the "peak".
@@ -158,6 +162,31 @@ object FishingScore {
             warnings += "No wind forecast available, so this score is a guess"
         }
 
+        // ---- Swell ----
+        // Waves from the model at a point offshore. They only change the score for a boat, and only at spots that
+        // have limits (Spot.swellRoughM); everywhere else they are shown on the graph and in the reasons.
+        val swell = Swell.summary(day)
+        if (swell != null) {
+            val period = swell.peakPeriodS?.let { " at ${it.roundToInt()} s" } ?: ""
+            val from = swell.dir?.let { " from $it" } ?: ""
+            reasons += "Waves offshore ${Format.metres(swell.avgM)} on average, up to ${Format.metres(swell.peakM)}$period$from"
+            val rough = spot.swellRoughM
+            val danger = spot.swellDangerM
+            if (mode == FishingMode.BOAT && rough != null) {
+                val where = if (spot.hasBar) "rough at the bar and entrance, check before crossing"
+                else "rough in the bay and at the harbour mouth"
+                if (danger != null && swell.peakM >= danger) {
+                    cap = minOf(cap, 25)
+                    warnings += "Dangerous swell (up to ${Format.metres(swell.peakM)}): $where"
+                } else if (swell.peakM >= rough) {
+                    cap = minOf(cap, 55)
+                    warnings += "Swell up to ${Format.metres(swell.peakM)}: $where"
+                }
+                // A gentle slide down as the swell builds towards the rough limit.
+                swellPenalty = (((swell.peakM - 0.6 * rough) / (0.4 * rough)).coerceIn(0.0, 1.0)) * SWELL_PENALTY_MAX
+            }
+        }
+
         // ---- Rain ----
         val chance = (day.rainChance ?: points.mapNotNull { it.rainChance }.maxOrNull() ?: 0).coerceIn(0, 100)
         val mm = when {
@@ -190,7 +219,7 @@ object FishingScore {
 
         // ---- Combine ----
         val (wWind, wRain, wTemp) = if (mode == FishingMode.BOAT) Triple(0.55, 0.30, 0.15) else Triple(0.35, 0.40, 0.25)
-        var total = windScore.coerceIn(0.0, 100.0) * wWind + rainScore * wRain + tempScore * wTemp
+        var total = windScore.coerceIn(0.0, 100.0) * wWind + rainScore * wRain + tempScore * wTemp - swellPenalty
 
         // Real tide size when we have tide data for the day, otherwise the moon phase as a stand-in.
         val tides = tide?.sizeness ?: Moon.springTideness(day.date)

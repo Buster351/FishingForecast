@@ -29,6 +29,12 @@ class Spot(
     val roughWaterWarning: String,
     /** One line about what the tide heights mean here, or null. */
     val tideHeightsNote: String? = null,
+    /**
+     * Wave height (m, the day's biggest in daylight) at which a boat day is capped as rough, and as dangerous.
+     * Null means the wave figures are shown but not scored, because the wave point is not representative of the spot.
+     */
+    val swellRoughM: Double? = null,
+    val swellDangerM: Double? = null,
     /** A caveat shown at the bottom of the forecast, e.g. numbers that are only a first guess. */
     val caveat: String? = null
 )
@@ -46,6 +52,8 @@ object Spots {
         neapRangeM = TideRules.NEAP_RANGE_M,
         springRangeM = TideRules.SPRING_RANGE_M,
         hasBar = true,
+        swellRoughM = 1.5,   // a first guess, not an official rating: set it from your own experience of the bar
+        swellDangerM = 2.5,
         roughWaterWarning = "Fresh south to south-west wind: rough bar and entrance, check the tide and swell",
         tideHeightsNote = "Heights are Port Welshpool's; Port Albert's tide is a little smaller."
     )
@@ -94,7 +102,8 @@ object Spots {
         minTideSwingM = 0.10,
         hasBar = false,
         roughWaterWarning = "Fresh east to south-east wind: rough in Portland Bay and at the harbour mouth, check the swell",
-        caveat = "Portland's wind exposure is a first guess from the map, not an official rating."
+        caveat = "Portland's wind exposure is a first guess from the map, not an official rating. " +
+            "Waves are shown for the open sea off Portland and are not scored: the harbour is much more sheltered."
     )
 
     val ALL: List<Spot> = listOf(PORT_ALBERT, PORTLAND)

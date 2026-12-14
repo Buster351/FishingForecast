@@ -258,12 +258,13 @@ class ForecastLogicTest {
         val urls = mutableListOf<String>()
         val repo = ForecastRepository({ url ->
             urls += url
-            if (url.contains("open-meteo")) openMeteoJson() else throw java.io.IOException("blocked")
+            if (url.contains("open-meteo") && !url.contains("marine-api")) openMeteoJson() else throw java.io.IOException("blocked")
         }, cache, now = { 1000L })
         val f = repo.refresh()
         assertEquals("Open-Meteo", f.source)
         assertNotNull(cache.saved?.openMeteo)
-        assertEquals(3, urls.size)
+        // BOM daily, BOM 3-hourly, the wave forecast, then the Open-Meteo fallback.
+        assertEquals(4, urls.size)
     }
 
     @Test fun refreshSkipsOpenMeteoWhenBomHasEverything() {
@@ -273,6 +274,7 @@ class ForecastLogicTest {
             when {
                 url.endsWith("/daily") -> bomDailyJsonFrom(dates)
                 url.endsWith("/3-hourly") -> bomHourlyJson(dates, 7.0, "NW")
+                url.contains("marine-api") -> throw java.io.IOException("no waves")
                 else -> throw AssertionError("should not call $url")
             }
         }, cache)

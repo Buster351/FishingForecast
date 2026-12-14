@@ -37,6 +37,7 @@ import com.example.fishingforecast.logic.BestWindow
 import com.example.fishingforecast.logic.Charts
 import com.example.fishingforecast.logic.FishingMode
 import com.example.fishingforecast.logic.Format
+import com.example.fishingforecast.logic.SwellDot
 import com.example.fishingforecast.logic.TideDay
 import com.example.fishingforecast.logic.WindBand
 import com.example.fishingforecast.logic.WindBar
@@ -53,6 +54,9 @@ private val TideLabelWidth = 96.dp   // the label box; the text is centred in it
 private val TideLabelHeight = 26.dp
 private val TideLabelGap = 8.dp      // space between a high or low and its label
 private val WindChartHeight = 130.dp
+private val SwellChartHeight = 130.dp
+private val SwellLabelWidth = 48.dp
+private val SwellLabelHeight = 30.dp // strip along the top for the three-hourly labels
 private val WindLabelHeight = 18.dp  // strip along the top for each bar's direction and speed
 
 private fun bandColor(b: WindBand): Color = when (b) {
@@ -313,6 +317,103 @@ private fun WindChart(
                     .offset(x = w * b.startFrac, y = 2.dp)
                     .width(w * (b.endFrac - b.startFrac))
             )
+        }
+    }
+}
+
+/**
+ * Wave height through the day (m) from the wave model, with a label every three hours: height, then period and
+ * direction. Lines mark the spot's rough and dangerous limits when it has them.
+ */
+@Composable
+fun SwellSection(
+    dots: List<SwellDot>,
+    roughM: Double?,
+    dangerM: Double?,
+    sunrise: LocalTime?,
+    sunset: LocalTime?,
+    best: BestWindow?,
+    now: LocalTime?
+) {
+    if (dots.size < 2) return
+    val limits = listOfNotNull(roughM, dangerM)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Waves offshore", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SwellChart(dots, limits, sunrise, sunset, best, now)
+        HourAxis()
+        Legend(
+            "Wave height in metres from a wave model at a point offshore, not at the ramp or the bar. " +
+                "Labels show height, then period (seconds between waves) and where the waves come from." +
+                (if (limits.isNotEmpty()) " Lines at ${limits.joinToString(" and ") { Format.metres(it) }}: rough and dangerous for a boat." else "")
+        )
+    }
+}
+
+@Composable
+private fun SwellChart(
+    dots: List<SwellDot>,
+    limits: List<Double>,
+    sunrise: LocalTime?,
+    sunset: LocalTime?,
+    best: BestWindow?,
+    now: LocalTime?
+) {
+    val c = chartColors()
+    val line = MaterialTheme.colorScheme.tertiary
+    val fill = line.copy(alpha = 0.18f)
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val scale = Charts.swellScaleM(dots, limits).toFloat()
+
+    BoxWithConstraints(Modifier.fillMaxWidth().height(SwellChartHeight)) {
+        val w = maxWidth
+        Canvas(Modifier.fillMaxSize()) {
+            drawDayBands(sunrise, sunset, best, c)
+            val plotH = size.height - SwellLabelHeight.toPx()
+            fun yOf(m: Double): Float = size.height - plotH * (m.toFloat() / scale).coerceIn(0f, 1f)
+
+            limits.forEach { m ->
+                drawLine(c.grid, Offset(0f, yOf(m)), Offset(size.width, yOf(m)), strokeWidth = 2f)
+            }
+            val path = Path()
+            val area = Path()
+            dots.forEachIndexed { i, d ->
+                val x = d.frac * size.width
+                val y = yOf(d.heightM)
+                if (i == 0) {
+                    path.moveTo(x, y)
+                    area.moveTo(x, size.height)
+                    area.lineTo(x, y)
+                } else {
+                    path.lineTo(x, y)
+                    area.lineTo(x, y)
+                }
+            }
+            area.lineTo(dots.last().frac * size.width, size.height)
+            area.close()
+            drawPath(area, fill)
+            drawPath(path, line, style = Stroke(width = 3.dp.toPx()))
+            drawNow(now, c)
+        }
+        // A two-line label every three hours in the strip along the top.
+        dots.filter { it.hour % 3 == 1 }.forEach { d ->
+            val left = (w * d.frac - SwellLabelWidth / 2).coerceIn(0.dp, (w - SwellLabelWidth).coerceAtLeast(0.dp))
+            Box(
+                modifier = Modifier.offset(x = left, y = 0.dp).size(SwellLabelWidth, SwellLabelHeight),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Text(
+                    "${Format.metres(d.heightM)}\n" +
+                        listOfNotNull(d.dir, d.periodS?.let { "${it.roundToInt()}s" }).joinToString(" "),
+                    fontSize = 10.sp,
+                    lineHeight = 11.sp,
+                    color = labelColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    modifier = Modifier.wrapContentSize(unbounded = true)
+                )
+            }
         }
     }
 }

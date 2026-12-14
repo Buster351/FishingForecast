@@ -19,6 +19,9 @@ data class WindBar(
     val band: WindBand
 )
 
+/** One hour of the wave graph. [frac] is the fraction of the day (0 = midnight). */
+data class SwellDot(val frac: Float, val hour: Int, val heightM: Double, val periodS: Double?, val dir: String?)
+
 /** The numbers behind the tide and wind graphs, kept out of the drawing code so they can be tested. */
 object Charts {
     const val MINUTES_PER_DAY = 1440f
@@ -69,6 +72,17 @@ object Charts {
                 band = windBand(p.speedKn, p.dirDeg, mode, wind)
             )
         }
+
+    fun swellDots(day: DayForecast): List<SwellDot> =
+        day.swell.filter { it.time.toLocalDate() == day.date }.sortedBy { it.time }.map {
+            SwellDot(frac(it.time.toLocalTime()), it.time.hour, it.heightM, it.periodS, it.dirDeg?.let { d -> degreesToCompass(d) })
+        }
+
+    /** Top of the wave graph's scale (m): at least 2 m, in half-metre steps, higher when the waves need it. */
+    fun swellScaleM(dots: List<SwellDot>, extraLimits: List<Double> = emptyList()): Double {
+        val top = maxOf(dots.maxOfOrNull { it.heightM } ?: 0.0, extraLimits.maxOrNull() ?: 0.0)
+        return maxOf(2.0, Math.ceil((top + 0.25) * 2.0) / 2.0)
+    }
 
     /** Top of the wind graph's scale: at least 25 kn, higher when the wind or gusts need it. */
     fun windScaleKn(bars: List<WindBar>): Double {

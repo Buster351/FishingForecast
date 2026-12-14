@@ -101,6 +101,16 @@ Limits: these are predictions only. Wind and air pressure change the real water 
 Ports says so), and the live gauge at Port Welshpool shows the difference. Check the live tide and the bar before you go.
 The tide data is BOM's; see the notice above.
 
+## Waves (`logic/Swell.kt`, `data/Parsers.kt`)
+
+Hourly wave height, period and direction come from the Open-Meteo marine forecast (CC BY 4.0). It is a model for a
+point offshore (the service moves your spot to the nearest sea grid cell), so it shows what the sea is doing out
+there, not at the bar or the ramp. If the request fails the app says so and scores without waves.
+
+Only a boat day is scored on waves, and only at spots that have limits: `swellRoughM` and `swellDangerM` in
+`Spots.kt` (Port Albert 1.5 m and 2.5 m, first guesses). Above the rough limit the day is capped at 55, above the
+danger limit at 25, with a gentle slide down before that. Portland has no limits, so its waves are shown, not scored.
+
 ## Places (`logic/Spots.kt`)
 Port Albert and Portland are defined as spots: coordinates (for the forecast, sunrise and moon), a wind-exposure table
 and its wording, the tide file and BOM station, the neap/spring tide range, whether a bar is the danger, and the

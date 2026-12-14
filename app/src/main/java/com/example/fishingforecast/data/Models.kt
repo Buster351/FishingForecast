@@ -41,6 +41,17 @@ data class WindPoint(
     val end: LocalDateTime get() = start.plusHours(hours.toLong())
 }
 
+/**
+ * Sea state for one hour, from a wave model (Open-Meteo marine). It is the combined wave height (sea plus swell)
+ * at a point just offshore, not at the ramp or the bar. [dirDeg] is the direction the waves come FROM.
+ */
+data class SwellPoint(
+    val time: LocalDateTime,
+    val heightM: Double,
+    val periodS: Double? = null,
+    val dirDeg: Double? = null
+)
+
 /** One day of forecast. Anything the source did not provide is null. */
 data class DayForecast(
     val date: LocalDate,
@@ -55,7 +66,9 @@ data class DayForecast(
     val sunset: LocalTime? = null,
     val points: List<WindPoint> = emptyList(),
     /** Where the wind figures came from: "BOM" or "Open-Meteo". Null when there is no wind data. */
-    val windSource: String? = null
+    val windSource: String? = null,
+    /** Hourly wave heights for the day, or empty when the wave forecast is missing. */
+    val swell: List<SwellPoint> = emptyList()
 )
 
 data class Forecast(

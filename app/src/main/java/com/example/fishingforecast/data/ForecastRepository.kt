@@ -12,7 +12,9 @@ data class RawForecast(
     val bomDaily: String? = null,
     val bomHourly: String? = null,
     val openMeteo: String? = null,
-    val fetchedAtMillis: Long = 0L
+    val fetchedAtMillis: Long = 0L,
+    /** Open-Meteo marine (wave) JSON. */
+    val marine: String? = null
 )
 
 interface ForecastCache {
@@ -33,6 +35,12 @@ class UrlSet(lat: Double, lon: Double) {
         "&hourly=precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset" +
         "&wind_speed_unit=kn&timezone=Australia%2FMelbourne&forecast_days=6"
+
+    /** Wave forecast. The service moves the point to the nearest sea grid cell, which is offshore of the spot. */
+    val marine = "https://marine-api.open-meteo.com/v1/marine" +
+        "?latitude=$lat&longitude=$lon" +
+        "&hourly=wave_height,wave_direction,wave_period" +
+        "&timezone=Australia%2FMelbourne&forecast_days=7"
 }
 
 /** Port Albert's addresses (the default), and a way to get them for any other place. */
@@ -42,6 +50,7 @@ object Urls {
     val bomDaily = portAlbert.bomDaily
     val bomHourly = portAlbert.bomHourly
     val openMeteo = portAlbert.openMeteo
+    val marine = portAlbert.marine
 
     fun forPoint(lat: Double, lon: Double) = UrlSet(lat, lon)
 }
@@ -54,6 +63,14 @@ const val DAYS_SHOWN = 5
  * that day is filled in from Open-Meteo and marked as such.
  */
 fun buildForecast(raw: RawForecast, today: LocalDate = LocalDate.now(Place.ZONE)): Forecast? {
+    val base = buildDays(raw, today) ?: return null
+    val swell = raw.marine?.let { runCatching { MarineParser.parse(it) }.getOrNull() }.orEmpty()
+        .groupBy { it.time.toLocalDate() }
+    if (swell.isEmpty()) return base
+    return base.copy(days = base.days.map { it.copy(swell = swell[it.date].orEmpty()) })
+}
+
+private fun buildDays(raw: RawForecast, today: LocalDate): Forecast? {
     val bomDays = raw.bomDaily?.let { runCatching { BomParser.parseDaily(it) }.getOrNull() }.orEmpty()
         .filter { it.date >= today }
     val bomPoints = raw.bomHourly?.let { runCatching { BomParser.parseThreeHourly(it) }.getOrNull() }.orEmpty()
@@ -94,7 +111,7 @@ class ForecastRepository(
     /** Downloads a fresh forecast and saves it. Throws if nothing usable could be fetched. */
     fun refresh(): Forecast {
         var raw = RawForecast(fetchedAtMillis = now())
-        raw = raw.copy(bomDaily = tryGet(urls.bomDaily), bomHourly = tryGet(urls.bomHourly))
+        raw = raw.copy(bomDaily = tryGet(urls.bomDaily), bomHourly = tryGet(urls.bomHourly), marine = tryGet(urls.marine))
 
         var forecast = buildForecast(raw)
         // Ask Open-Meteo if BOM failed, or if some day is missing its wind.
